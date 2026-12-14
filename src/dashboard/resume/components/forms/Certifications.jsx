@@ -6,6 +6,7 @@ import React, { useContext, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import BackendApi from './../../../../../service/BackendApi'
 import { toast } from 'sonner'
+import CvDateInput from '@/components/custom/CvDateInput'
 
 const blank = () => ({ name: '', issuer: '', date: '', credentialId: '' })
 
@@ -33,9 +34,9 @@ function Certifications() {
     BackendApi.updateResume(params.resumeId, { certifications: list }).then(() => {
       setLoading(false)
       toast('Details updated !')
-    }, () => {
+    }, (error) => {
       setLoading(false)
-      toast('Server Error, Please try again!')
+      toast(error?.response?.data?.message || 'Server Error, Please try again!')
     })
   }
 
@@ -56,7 +57,7 @@ function Certifications() {
             </div>
             <div>
               <label>Date</label>
-              <Input type='date' name='date' value={item?.date || ''} onChange={(e) => handleChange(e, index)} />
+              <CvDateInput label='Date' value={item?.date} onChange={(value) => handleChange({ target: { name: 'date', value } }, index)} />
             </div>
             <div className='col-span-2'>
               <label>Credential ID or URL (optional)</label>

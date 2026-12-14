@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { LoaderCircle } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { CheckCircle2, LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -9,6 +9,15 @@ import { useAuth } from '@/context/AuthContext'
 import { DEPARTMENTS, INSTITUTION, fieldClass } from '@/lib/studentOptions'
 import { toast } from 'sonner'
 import DemoAccounts from './DemoAccounts'
+import YearSelect from '@/components/custom/YearSelect'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 
 const emptyProfile = {
   fullName: '',
@@ -21,38 +30,52 @@ const emptyProfile = {
   skillsSummary: '',
 }
 
-const SAVED_FLAG = 'resume-builder-profile-saved'
+// Server profile -> form state ("Other" + free text for departments not in the list).
+function toForm(studentProfile, fallbackName) {
+  const profile = { ...emptyProfile, ...(studentProfile || {}) }
+  const known = DEPARTMENTS.includes(profile.department)
+  return {
+    customDepartment: known || !profile.department ? '' : profile.department,
+    form: {
+      ...profile,
+      department: known || !profile.department ? profile.department : 'Other',
+      fullName: profile.fullName || fallbackName || '',
+    },
+  }
+}
+
+const isComplete = (profile) => Boolean(profile?.department && profile?.academicStatus && profile?.graduationYear)
 
 function StudentProfile() {
-  const { user } = useAuth()
+  const { user, refresh } = useAuth()
+  const navigate = useNavigate()
   const [form, setForm] = useState(null)
   const [customDepartment, setCustomDepartment] = useState('')
   const [loading, setLoading] = useState(false)
+  // Whether a complete profile existed before this save ("created" vs "updated").
+  const [hadProfile, setHadProfile] = useState(false)
+  const [saved, setSaved] = useState(null)
 
-  // Loads again when the signed-in account changes (demo account switch).
+  const applyProfile = (studentProfile) => {
+    const next = toForm(studentProfile, user?.name)
+    setCustomDepartment(next.customDepartment)
+    setForm(next.form)
+    setHadProfile(isComplete(studentProfile))
+  }
+
+  // Loads when the page opens and again when the signed-in account changes (demo switch).
+  // Keyed on the id only: refreshing the header name after a save must not reload the form.
   useEffect(() => {
-    if (sessionStorage.getItem(SAVED_FLAG)) {
-      sessionStorage.removeItem(SAVED_FLAG)
-      toast('Student profile saved')
-    }
-    if (!user) return
+    if (!user?.id) return
     setForm(null)
     BackendApi.getProfile()
-      .then((resp) => {
-        const profile = { ...emptyProfile, ...(resp.data.studentProfile || {}) }
-        const known = DEPARTMENTS.includes(profile.department)
-        setCustomDepartment(known || !profile.department ? '' : profile.department)
-        setForm({
-          ...profile,
-          department: known || !profile.department ? profile.department : 'Other',
-          fullName: profile.fullName || user.name || '',
-        })
-      })
+      .then((resp) => applyProfile(resp.data.studentProfile))
       .catch(() => {
-        setForm(emptyProfile)
-        toast('Could not load the profile. Check that the API server is running and Supabase is configured, then refresh.')
+        setForm({ ...emptyProfile, fullName: user.name || '' })
+        toast.error('Could not load the profile. Check that the API server is running and Supabase is configured, then refresh.')
       })
-  }, [user])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id])
 
   const setField = (name, value) => setForm((current) => ({ ...current, [name]: value }))
 
@@ -64,14 +87,24 @@ function StudentProfile() {
       ...form,
       department,
     })
-      .then(() => {
-        sessionStorage.setItem(SAVED_FLAG, '1')
-        window.location.reload()
+      .then((resp) => {
+        // Show exactly what the server stored; no page reload.
+        const created = !hadProfile
+        applyProfile(resp.data.studentProfile)
+        toast.success(created ? 'Student profile created' : 'Student profile saved')
+        setSaved({ created, name: resp.data.studentProfile?.fullName || resp.data.name })
+        // Header shows the (possibly new) name.
+        refresh().catch(() => {})
       })
       .catch((error) => {
-        toast(error.response?.data?.message || 'Could not save the profile')
+        toast.error(error.response?.data?.message || 'Could not save the profile')
       })
       .finally(() => setLoading(false))
+  }
+
+  const goTo = (path) => {
+    setSaved(null)
+    navigate(path)
   }
 
   return (
@@ -123,7 +156,7 @@ function StudentProfile() {
             </div>
             <div>
               <label className="text-sm" htmlFor="graduationYear">Graduation year</label>
-              <Input id="graduationYear" inputMode="numeric" placeholder="2026" value={form.graduationYear} onChange={(e) => setField('graduationYear', e.target.value)} required />
+              <YearSelect id="graduationYear" value={form.graduationYear} onChange={(year) => setField('graduationYear', year)} required />
             </div>
           </div>
           <div>
@@ -146,6 +179,27 @@ function StudentProfile() {
       )}
 
       <DemoAccounts />
+
+      <Dialog open={Boolean(saved)} onOpenChange={(open) => { if (!open) setSaved(null) }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-primary" />
+              {saved?.created ? 'Profile created' : 'Profile saved'}
+            </DialogTitle>
+            <DialogDescription>
+              {saved?.created
+                ? `Your student profile is ready${saved?.name ? `, ${saved.name}` : ''}. New resumes will start from these details, and job matches will use your department and target roles.`
+                : 'Your changes are saved. New resumes and job matches will use the updated details.'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setSaved(null)}>Keep editing</Button>
+            <Button variant="outline" onClick={() => goTo('/jobs')}>View job matches</Button>
+            <Button onClick={() => goTo('/dashboard')}>Go to dashboard</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

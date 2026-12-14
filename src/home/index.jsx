@@ -12,7 +12,7 @@ const steps = [
   {
     icon: Sparkles,
     title: 'Draft the hard parts',
-    text: 'Generate a professional summary and experience bullets from your job title, then edit every line.',
+    text: 'Generate a professional summary and experience bullets from the details already in your CV, then edit every line.',
   },
   {
     icon: Target,

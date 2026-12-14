@@ -1,5 +1,6 @@
 import React from 'react'
 import { filledExperience } from '@/lib/resume'
+import { formatCvDate } from '@/lib/years'
 
 function ExperiencePreview({ resumeInfo }) {
   const items = filledExperience(resumeInfo?.experience)
@@ -17,7 +18,7 @@ function ExperiencePreview({ resumeInfo }) {
 
       {items.map((experience, index) => {
         const place = [experience?.companyName, experience?.city, experience?.state].filter(Boolean).join(', ')
-        const dates = [experience?.startDate, experience?.currentlyWorking ? 'Present' : experience?.endDate]
+        const dates = [formatCvDate(experience?.startDate), experience?.currentlyWorking ? 'Present' : formatCvDate(experience?.endDate)]
           .filter(Boolean)
           .join(' To ')
         return (

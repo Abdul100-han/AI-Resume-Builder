@@ -10,6 +10,7 @@ import jobRoutes from './routes/jobRoutes.js'
 import resumeRoutes from './routes/resumeRoutes.js'
 import matchRoutes from './routes/matchRoutes.js'
 import profileRoutes from './routes/profileRoutes.js'
+import aiRoutes from './routes/aiRoutes.js'
 
 // Local runs read server/.env. On Vercel the dashboard env vars are already set,
 // and dotenv will not overwrite them.
@@ -30,6 +31,7 @@ app.use('/api/profile', profileRoutes)
 app.use('/api/jobs', jobRoutes)
 app.use('/api/resumes', resumeRoutes)
 app.use('/api/match', matchRoutes)
+app.use('/api/ai', aiRoutes)
 
 app.use((req, res) => {
   res.status(404).json({ message: 'Route not found' })

@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { getSupabase } from '../config/db.js'
 import { INSTITUTION, publicStudent } from '../lib/studentProfile.js'
+import { isValidYear } from '../../shared/years.js'
 import {
   findCredentialsByEmail,
   findUserById,
@@ -75,7 +76,7 @@ function signupProfile(body, name, email) {
     institution: String(source.institution || INSTITUTION).trim() || INSTITUTION,
     department: String(source.department || '').trim(),
     academicStatus: ['Final-Year Student', 'Recent Graduate'].includes(source.academicStatus) ? source.academicStatus : '',
-    graduationYear: /^\d{4}$/.test(year) ? year : '',
+    graduationYear: isValidYear(year) ? year : '',
     targetRoles: String(source.targetRoles || '').trim(),
     skillsSummary: String(source.skillsSummary || '').trim(),
   }

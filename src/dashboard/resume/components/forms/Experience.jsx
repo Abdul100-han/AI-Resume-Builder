@@ -6,6 +6,8 @@ import { ResumeInfoContext } from '@/context/ResumeInfoContext'
 import { useParams } from 'react-router-dom'
 import BackendApi from './../../../../../service/BackendApi'
 import { toast } from 'sonner'
+import CvDateInput from '@/components/custom/CvDateInput'
+import { isEndBeforeStart } from '@/lib/years'
 import { LoaderCircle } from 'lucide-react'
 
 const formField={
@@ -79,9 +81,9 @@ function Experience() {
         BackendApi.updateResume(params?.resumeId, { experience }).then(()=>{
             setLoading(false);
             toast('Details updated !')
-        },()=>{
+        },(error) => {
             setLoading(false);
-            toast('Server Error, Please try again!')
+            toast(error?.response?.data?.message || 'Server Error, Please try again!')
         })
 
     }
@@ -122,19 +124,19 @@ function Experience() {
                         </div>
                         <div>
                             <label className='text-xs'>Start Date</label>
-                            <Input type="date"  
-                            name="startDate" 
-                            onChange={(event)=>handleChange(index,event)} 
-                            defaultValue={item?.startDate}/>
+                            <CvDateInput label='Start date' value={item?.startDate}
+                            onChange={(value)=>handleChange(index,{ target: { name: 'startDate', value } })} />
                         </div>
                         <div>
                             <label className='text-xs'>End Date</label>
-                            <Input type="date" name="endDate" 
-                            onChange={(event)=>handleChange(index,event)} 
+                            <CvDateInput label='End date'
                             value={item?.currentlyWorking ? '' : (item?.endDate || '')}
                             disabled={!!item?.currentlyWorking}
-                            />
+                            onChange={(value)=>handleChange(index,{ target: { name: 'endDate', value } })} />
                         </div>
+                        {!item?.currentlyWorking && isEndBeforeStart(item?.startDate, item?.endDate) && (
+                            <p className='col-span-2 -mt-1 text-xs text-red-600'>The end date is before the start date.</p>
+                        )}
                         <div className='col-span-2 flex items-center gap-2'>
                             <input
                             id={`currently-working-${index}`}

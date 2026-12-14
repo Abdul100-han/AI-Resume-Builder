@@ -39,9 +39,9 @@ function PersonalDetail({enabledNext}) {
             enabledNext(true);
             setLoading(false);
             toast("Details updated")
-        },()=>{
+        },(error) => {
             setLoading(false);
-            toast('Server Error, Please try again!')
+            toast(error?.response?.data?.message || 'Server Error, Please try again!')
         })
         
     }

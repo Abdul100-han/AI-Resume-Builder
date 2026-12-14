@@ -29,7 +29,7 @@ npm install
 npm install --prefix server
 
 # 2. Environment files
-cp .env.example .env                 # frontend: optional Gemini key for AI writing
+cp .env.example .env                 # frontend: API URL, demo mode (no secrets)
 cp server/.env.example server/.env   # backend: Supabase keys, JWT secret, admin login
 ```
 
@@ -42,8 +42,10 @@ cp server/.env.example server/.env   # backend: Supabase keys, JWT secret, admin
 | `SUPABASE_URL` | — | Project URL (**Project Settings → API**) |
 | `SUPABASE_SERVICE_ROLE_KEY` | — | `service_role` secret key. Server only, never in the root `.env`. |
 | `PORT` | `5000` | API port |
-| `JWT_SECRET` | *(set your own)* | Signs admin login tokens |
+| `JWT_SECRET` | *(set your own)* | Signs student and admin sign-in tokens |
 | `ADMIN_NAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | `Admin` / `admin@local.dev` / `admin123` | Admin account, created automatically |
+| `GEMINI_API_KEY` | *(empty)* | Google Gemini key for AI summaries and bullet points. Server only; without it the AI buttons explain that AI is not set up. |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model used for AI writing |
 
 **Tables:** `users`, `resumes`, `job_vacancies`. Nested data (education, experience, skills, profile) is stored as `jsonb`. Row Level Security is on with no policies, so only the API (using the service role key) can read or write.
 

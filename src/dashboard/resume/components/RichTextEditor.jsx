@@ -3,41 +3,37 @@ import { ResumeInfoContext } from '@/context/ResumeInfoContext';
 import { Brain, LoaderCircle } from 'lucide-react';
 import React, { useContext, useState } from 'react'
 import { BtnBold, BtnBulletList, BtnClearFormatting, BtnItalic, BtnLink, BtnNumberedList, BtnStrikeThrough, BtnStyles, BtnUnderline, Editor, EditorProvider, HtmlButton, Separator, Toolbar } from 'react-simple-wysiwyg'
-import { generateText, hasGeminiKey } from './../../../../service/AIModal';
+import BackendApi from './../../../../service/BackendApi';
 import { toast } from 'sonner';
-const PROMPT='Position title: {positionTitle}. Write 5-7 resume bullet points for this role. Return HTML only, using <ul> and <li> tags. Do not return JSON.'
+import { useParams } from 'react-router-dom';
+
 function RichTextEditor({onRichTextEditorChange,index,defaultValue}) {
     const [value,setValue]=useState(defaultValue);
-    const {resumeInfo,setResumeInfo}=useContext(ResumeInfoContext)
+    const {resumeInfo}=useContext(ResumeInfoContext)
     const [loading,setLoading]=useState(false);
+    const {resumeId}=useParams();
+
+    // Bullets are written on the server from this role and the rest of the CV.
     const GenerateSummeryFromAI=async()=>{
-     
-      const positionTitle = resumeInfo?.experience?.[index]?.title
-      if(!positionTitle)
+      if(!String(resumeInfo?.experience?.[index]?.title || '').trim())
       {
         toast('Please Add Position Title');
         return ;
       }
-      if(!hasGeminiKey())
-      {
-        toast('Add VITE_GOOGLE_AI_API_KEY to enable AI suggestions.')
-        return ;
-      }
       setLoading(true)
-      const prompt=PROMPT.replace('{positionTitle}', positionTitle);
       try {
-        const text = await generateText(prompt)
-        const html = String(text).replace(/```html/gi,'').replace(/```/g,'').trim()
-        setValue(html)
-        onRichTextEditorChange({ target: { value: html } })
-      } catch {
-        toast('Could not generate experience bullets. Check the Gemini API key and try again.')
+        const { data } = await BackendApi.aiExperienceBullets(resumeId, index, resumeInfo)
+        setValue(data.html)
+        onRichTextEditorChange({ target: { value: data.html } })
+        toast.success('Bullet points written. Edit them as needed, then click Save.')
+      } catch (error) {
+        toast.error(error.response?.data?.message || 'Could not reach the server to generate bullet points. Try again.')
       } finally {
         setLoading(false)
       }
     }
   
-    return (
+  return (
     <div>
       <div className='flex justify-between my-2'>
         <label className='text-xs'>Summery</label>

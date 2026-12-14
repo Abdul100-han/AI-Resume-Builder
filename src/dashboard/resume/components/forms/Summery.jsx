@@ -1,105 +1,97 @@
+/* eslint-disable react/prop-types */
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { ResumeInfoContext } from '@/context/ResumeInfoContext'
-import React, { useContext, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom';
-import BackendApi from './../../../../../service/BackendApi';
-import { Brain, LoaderCircle } from 'lucide-react';
-import { toast } from 'sonner';
-import { generateJson, hasGeminiKey } from './../../../../../service/AIModal';
+import { useContext, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import BackendApi from './../../../../../service/BackendApi'
+import { Brain, LoaderCircle } from 'lucide-react'
+import { toast } from 'sonner'
 
-const prompt="Job Title: {jobTitle}. Write 3 professional resume summaries, one for Fresher, one for Mid Level, and one for Senior. Return a JSON array only. Each item must use the keys \"summary\" and \"experience_level\". Each summary should be 3 to 4 lines."
+function Summery({ enabledNext }) {
+    const { resumeInfo, setResumeInfo } = useContext(ResumeInfoContext)
+    const [summery, setSummery] = useState(() => resumeInfo?.summery ?? '')
+    const [saving, setSaving] = useState(false)
+    const [generating, setGenerating] = useState(false)
+    const params = useParams()
 
-const toSummaryList = (parsed) => {
-    if (Array.isArray(parsed)) return parsed
-    if (Array.isArray(parsed?.summaries)) return parsed.summaries
-    if (Array.isArray(parsed?.items)) return parsed.items
-    return []
-}
-function Summery({enabledNext}) {
-    const {resumeInfo,setResumeInfo}=useContext(ResumeInfoContext);
-    const [summery,setSummery]=useState(() => resumeInfo?.summery ?? '');
-    const [loading,setLoading]=useState(false);
-    const params=useParams();
-    const [aiGeneratedSummeryList,setAiGenerateSummeryList]=useState();
-    useEffect(()=>{
-        summery&&setResumeInfo({
-            ...resumeInfo,
-            summery:summery
-        })
-    },[summery])
+    // Every change, including clearing the box, goes straight to the live preview.
+    const updateSummary = (value) => {
+        setSummery(value)
+        setResumeInfo((current) => ({ ...current, summery: value }))
+    }
 
-    const GenerateSummeryFromAI=async()=>{
-        if(!hasGeminiKey()){
-            toast('Add VITE_GOOGLE_AI_API_KEY to enable AI suggestions.')
-            return
-        }
-        setLoading(true)
-        const PROMPT=prompt.replace('{jobTitle}',resumeInfo?.jobTitle);
+    const generateFromAI = async () => {
+        setGenerating(true)
+        const previous = summery
         try {
-            const parsed = await generateJson(PROMPT)
-            setAiGenerateSummeryList(toSummaryList(parsed))
-        } catch {
-            toast('Could not generate a summary. Check the Gemini API key and try again.')
+            const { data } = await BackendApi.aiSummary(params?.resumeId, { ...resumeInfo, summery })
+            updateSummary(data.summary)
+            toast.success('Summary written from your CV. Review it, then click Save.', previous.trim() ? {
+                action: { label: 'Undo', onClick: () => updateSummary(previous) },
+            } : undefined)
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Could not reach the server to generate a summary. Try again.')
         } finally {
-            setLoading(false)
+            setGenerating(false)
         }
     }
 
-    const onSave=(e)=>{
-        e.preventDefault();
-       
-        setLoading(true)
-        BackendApi.updateResume(params?.resumeId, { summery }).then(()=>{
-            enabledNext(true);
-            setLoading(false);
-            toast("Details updated")
-        },()=>{
-            setLoading(false);
-            toast('Server Error, Please try again!')
+    const onSave = (e) => {
+        e.preventDefault()
+        setSaving(true)
+        BackendApi.updateResume(params?.resumeId, { summery }).then(() => {
+            enabledNext(true)
+            setSaving(false)
+            toast('Details updated')
+        }, (error) => {
+            setSaving(false)
+            toast(error?.response?.data?.message || 'Server Error, Please try again!')
         })
     }
+
     return (
-    <div>
-         <div className='p-5 shadow-lg rounded-lg border-t-primary border-t-4 mt-10'>
-        <h2 className='font-bold text-lg'>Professional Summary</h2>
-        <p>Write a short professional summary for the role you want.</p>
+        <div>
+            <div className='p-5 shadow-lg rounded-lg border-t-primary border-t-4 mt-10'>
+                <h2 className='font-bold text-lg'>Professional Summary</h2>
+                <p>Write a short professional summary for the role you want, or let AI draft one from the rest of your CV.</p>
 
-        <form className='mt-7' onSubmit={onSave}>
-            <div className='flex justify-between items-end'>
-                <label>Add Summery</label>
-                <Button variant="outline" onClick={()=>GenerateSummeryFromAI()} 
-                type="button" size="sm" className="border-primary text-primary flex gap-2"> 
-                <Brain className='h-4 w-4' />  Generate from AI</Button>
+                <form className='mt-7' onSubmit={onSave}>
+                    <div className='flex justify-between items-end gap-3'>
+                        <label htmlFor='summary'>Add Summary</label>
+                        <Button
+                            variant='outline'
+                            onClick={generateFromAI}
+                            type='button'
+                            size='sm'
+                            disabled={generating}
+                            className='border-primary text-primary flex gap-2'
+                        >
+                            {generating
+                                ? <><LoaderCircle className='h-4 w-4 animate-spin' /> Writing…</>
+                                : <><Brain className='h-4 w-4' /> {summery.trim() ? 'Regenerate with AI' : 'Generate from AI'}</>}
+                        </Button>
+                    </div>
+                    <p className='mt-1 text-xs text-gray-500'>
+                        AI uses your job title, profile, skills, education, experience, projects and certifications. It replaces the text below; you can edit it before saving.
+                    </p>
+                    <Textarea
+                        id='summary'
+                        className='mt-3 min-h-[140px]'
+                        required
+                        value={summery}
+                        disabled={generating}
+                        onChange={(e) => updateSummary(e.target.value)}
+                    />
+                    <div className='mt-2 flex justify-end'>
+                        <Button type='submit' disabled={saving || generating}>
+                            {saving ? <LoaderCircle className='animate-spin' /> : 'Save'}
+                        </Button>
+                    </div>
+                </form>
             </div>
-            <Textarea className="mt-5" required
-            value={summery}
-            onChange={(e)=>setSummery(e.target.value)}
-            />
-            <div className='mt-2 flex justify-end'>
-            <Button type="submit"
-                disabled={loading}>
-                    {loading?<LoaderCircle className='animate-spin' />:'Save'}
-                    </Button>
-            </div>
-        </form>
         </div>
-
-        
-       {aiGeneratedSummeryList&& <div className='my-5'>
-            <h2 className='font-bold text-lg'>Suggestions</h2>
-            {(aiGeneratedSummeryList ?? []).map((item,index)=>(
-                <div key={index} 
-                onClick={()=>setSummery(item?.summary || item?.summery)}
-                className='p-5 shadow-lg my-4 rounded-lg cursor-pointer'>
-                    <h2 className='font-bold my-1 text-primary'>Level: {item?.experience_level}</h2>
-                    <p>{item?.summary || item?.summery}</p>
-                </div>
-            ))}
-        </div>}
-
-    </div>
-  )
+    )
 }
 
 export default Summery

@@ -1,11 +1,12 @@
 import React from 'react'
 import { filledProjects } from '@/lib/resume'
+import { formatCvDate } from '@/lib/years'
 
 function ProjectsPreview({ resumeInfo }) {
   const items = filledProjects(resumeInfo?.projects)
   if (!items.length) return null
 
-  const range = (start, end) => [start, end].filter(Boolean).join(' – ')
+  const range = (start, end) => [start, end].map(formatCvDate).filter(Boolean).join(' – ')
 
   return (
     <div className='my-6'>

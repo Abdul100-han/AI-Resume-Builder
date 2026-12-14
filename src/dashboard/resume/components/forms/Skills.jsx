@@ -48,9 +48,9 @@ function Skills() {
         BackendApi.updateResume(resumeId, { skills }).then(() => {
             setLoading(false)
             toast('Details updated !')
-        }, () => {
+        }, (error) => {
             setLoading(false)
-            toast('Server Error, Try again!')
+            toast(error?.response?.data?.message || 'Server Error, Try again!')
         })
     }
 

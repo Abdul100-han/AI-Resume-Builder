@@ -1,5 +1,6 @@
 import React from 'react'
 import { filledEducation } from '@/lib/resume'
+import { formatCvDate } from '@/lib/years'
 
 function EducationalPreview({ resumeInfo }) {
   const items = filledEducation(resumeInfo?.education)
@@ -17,7 +18,7 @@ function EducationalPreview({ resumeInfo }) {
 
       {items.map((education, index) => {
         const study = [education?.degree, education?.major].filter(Boolean).join(' in ')
-        const dates = [education?.startDate, education?.endDate].filter(Boolean).join(' - ')
+        const dates = [education?.startDate, education?.endDate].map(formatCvDate).filter(Boolean).join(' - ')
         return (
           <div key={index} className='cv-entry my-5'>
             <h2 className='text-sm font-bold' style={{ color: resumeInfo?.themeColor }}>

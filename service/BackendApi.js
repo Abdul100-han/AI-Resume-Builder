@@ -39,6 +39,11 @@ api.interceptors.response.use(
   }
 )
 
+// The CV fields the AI endpoints read (see server/lib/aiPrompts.js mergeDraft).
+const DRAFT_FIELDS = ['firstName', 'lastName', 'jobTitle', 'summery', 'skills', 'education', 'experience', 'projects', 'certifications']
+const cvDraft = (resumeInfo) =>
+  Object.fromEntries(DRAFT_FIELDS.filter((key) => resumeInfo?.[key] !== undefined).map((key) => [key, resumeInfo[key]]))
+
 const BackendApi = {
   register: (data) => api.post('/api/auth/register', data),
   login: (email, password) => api.post('/api/auth/login', { email, password }),
@@ -56,6 +61,11 @@ const BackendApi = {
   getJobMatches: () => api.get('/api/match'),
   getProfile: () => api.get('/api/profile'),
   saveProfile: (data) => api.put('/api/profile', data),
+  // AI writing help runs on the server (the Gemini key never reaches the browser).
+  // draft = the editor's current, possibly unsaved, CV so suggestions match what the student sees.
+  aiSummary: (resumeId, draft) => api.post('/api/ai/summary', { resumeId, draft: cvDraft(draft) }),
+  aiExperienceBullets: (resumeId, index, draft) =>
+    api.post('/api/ai/experience-bullets', { resumeId, index, draft: cvDraft(draft) }),
 }
 
 export default BackendApi

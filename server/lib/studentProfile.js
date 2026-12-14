@@ -1,3 +1,5 @@
+import { isValidYear, MAX_YEAR, MIN_YEAR } from '../../shared/years.js'
+
 export const INSTITUTION = 'Kano State Polytechnic'
 
 export const ACADEMIC_STATUSES = ['Final-Year Student', 'Recent Graduate']
@@ -22,7 +24,9 @@ export function validateStudentProfile(profile) {
   if (!profile.contactEmail.includes('@')) return 'A contact email is required'
   if (!profile.department) return 'Department or program is required'
   if (!profile.academicStatus) return 'Academic status is required'
-  if (!/^\d{4}$/.test(profile.graduationYear)) return 'Enter a 4-digit graduation year'
+  if (!isValidYear(profile.graduationYear)) {
+    return `Choose a graduation year between ${MIN_YEAR} and ${MAX_YEAR}`
+  }
   return ''
 }
 

@@ -3,8 +3,42 @@ import { getSupabase } from '../config/db.js'
 import { profileSeed } from '../lib/studentProfile.js'
 import { isUuid, resumeFromRow, resumeToRow, unwrap } from '../lib/mappers.js'
 import { findUserById, updateUser } from '../lib/userStore.js'
+import { isEndBeforeStart, MAX_YEAR, MIN_YEAR, normalizeCvDate } from '../../shared/years.js'
 
 const filled = (item, keys) => keys.some((key) => String(item?.[key] || '').replace(/<[^>]*>/g, '').trim())
+
+// A 400 with a message the CV editor shows as is.
+class BadRequest extends Error {
+  constructor(message) {
+    super(message)
+    this.status = 400
+  }
+}
+
+// CV dates are stored as '' | 'YYYY' | 'YYYY-MM' (see shared/years.js). Older formats
+// ('2024-07-01', 'Jun 2024') are converted; anything else, or a year out of range, is refused.
+function cvDate(value, label) {
+  const normalized = normalizeCvDate(value)
+  if (normalized === null) {
+    throw new BadRequest(
+      `${label}: "${String(value).slice(0, 30)}" is not a valid date. Choose a year between ${MIN_YEAR} and ${MAX_YEAR}.`
+    )
+  }
+  return normalized
+}
+
+// Normalizes startDate/endDate on each entry and refuses an end date before the start.
+function withDateRange(items, section, nameOf) {
+  return items.map((item, index) => {
+    const label = `${section} "${String(nameOf(item) || '').trim() || `#${index + 1}`}"`
+    const startDate = cvDate(item.startDate, `${label} start date`)
+    const endDate = cvDate(item.endDate, `${label} end date`)
+    if (isEndBeforeStart(startDate, endDate)) {
+      throw new BadRequest(`${label}: the end date is before the start date.`)
+    }
+    return { ...item, startDate, endDate }
+  })
+}
 
 const cleanSkills = (skills = []) =>
   (Array.isArray(skills) ? skills : [])
@@ -17,7 +51,7 @@ const cleanSkills = (skills = []) =>
     })
     .filter((skill) => skill.name)
 
-const cleanEducation = (items) =>
+const cleanEducation = (items) => withDateRange(
   (Array.isArray(items) ? items : [])
     .map((item) => ({
       universityName: item?.universityName || '',
@@ -27,9 +61,12 @@ const cleanEducation = (items) =>
       endDate: item?.endDate || '',
       description: item?.description || '',
     }))
-    .filter((item) => filled(item, ['universityName', 'degree', 'major', 'description']))
+    .filter((item) => filled(item, ['universityName', 'degree', 'major', 'description'])),
+  'Education',
+  (item) => item.universityName || item.degree
+)
 
-const cleanExperience = (items) =>
+const cleanExperience = (items) => withDateRange(
   (Array.isArray(items) ? items : [])
     .map((item) => ({
       title: item?.title || '',
@@ -41,7 +78,10 @@ const cleanExperience = (items) =>
       currentlyWorking: Boolean(item?.currentlyWorking),
       workSummery: item?.workSummery || '',
     }))
-    .filter((item) => filled(item, ['title', 'companyName', 'workSummery']))
+    .filter((item) => filled(item, ['title', 'companyName', 'workSummery'])),
+  'Experience',
+  (item) => item.title || item.companyName
+)
 
 const cleanCertifications = (items) =>
   (Array.isArray(items) ? items : [])
@@ -52,8 +92,12 @@ const cleanCertifications = (items) =>
       credentialId: item?.credentialId || '',
     }))
     .filter((item) => filled(item, ['name', 'issuer', 'credentialId']))
+    .map((item, index) => ({
+      ...item,
+      date: cvDate(item.date, `Certification "${item.name.trim() || `#${index + 1}`}" date`),
+    }))
 
-const cleanProjects = (items) =>
+const cleanProjects = (items) => withDateRange(
   (Array.isArray(items) ? items : [])
     .map((item) => ({
       name: item?.name || '',
@@ -63,7 +107,10 @@ const cleanProjects = (items) =>
       url: item?.url || '',
       description: item?.description || '',
     }))
-    .filter((item) => filled(item, ['name', 'role', 'url', 'description']))
+    .filter((item) => filled(item, ['name', 'role', 'url', 'description'])),
+  'Project',
+  (item) => item.name
+)
 
 const TEMPLATES = ['classic', 'modern']
 const cleanTemplate = (value) => (TEMPLATES.includes(value) ? value : 'classic')
@@ -77,8 +124,8 @@ const resumes = () => getSupabase().from('resumes')
 const currentStudent = (req) => findUserById(req.user.id)
 const signedOut = (res) => res.status(401).json({ message: 'Not authorized' })
 
-// A resume the given student owns, or null.
-async function findOwnedResume(id, user) {
+// A resume the given student owns, or null. Also used by the AI controller.
+export async function findOwnedResume(id, user) {
   if (!user || !isUuid(id)) return null
   const row = unwrap(await resumes().select('*').eq('id', id).eq('user_id', user.id).maybeSingle())
   return resumeFromRow(row)
@@ -152,7 +199,7 @@ export const createResume = async (req, res) => {
 
     return res.status(201).json(resumeFromRow(row))
   } catch (error) {
-    return res.status(500).json({ message: error.message })
+    return res.status(error.status || 500).json({ message: error.message })
   }
 }
 
@@ -161,7 +208,7 @@ export const getResumes = async (req, res) => {
     const rows = unwrap(await resumes().select('*').eq('user_id', req.user.id).order('updated_at', { ascending: false }))
     return res.json(rows.map(resumeFromRow))
   } catch (error) {
-    return res.status(500).json({ message: error.message })
+    return res.status(error.status || 500).json({ message: error.message })
   }
 }
 
@@ -172,7 +219,7 @@ export const getResumeById = async (req, res) => {
     const row = unwrap(await resumes().select('*').eq('id', req.params.id).maybeSingle())
     return row ? res.json(resumeFromRow(row)) : notFound(res)
   } catch (error) {
-    return res.status(500).json({ message: error.message })
+    return res.status(error.status || 500).json({ message: error.message })
   }
 }
 
@@ -210,7 +257,7 @@ export const updateResume = async (req, res) => {
     await mirrorStudent(user, saved, req.body)
     return res.json(saved)
   } catch (error) {
-    return res.status(500).json({ message: error.message })
+    return res.status(error.status || 500).json({ message: error.message })
   }
 }
 
@@ -221,7 +268,7 @@ export const deleteResume = async (req, res) => {
     const rows = unwrap(await resumes().delete().eq('id', req.params.id).eq('user_id', req.user.id).select('id'))
     return rows.length ? res.json({ message: 'Resume deleted' }) : notFound(res)
   } catch (error) {
-    return res.status(500).json({ message: error.message })
+    return res.status(error.status || 500).json({ message: error.message })
   }
 }
 
@@ -277,6 +324,6 @@ export const syncResume = async (req, res) => {
 
     return res.json(resumeFromRow(row))
   } catch (error) {
-    return res.status(500).json({ message: error.message })
+    return res.status(error.status || 500).json({ message: error.message })
   }
 }

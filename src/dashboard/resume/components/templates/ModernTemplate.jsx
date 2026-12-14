@@ -8,6 +8,7 @@ import {
   filledProjects,
   filledSkills,
 } from '@/lib/resume'
+import { formatCvDate } from '@/lib/years'
 
 function SectionTitle({ color, children }) {
   return (
@@ -21,7 +22,7 @@ function SectionTitle({ color, children }) {
 }
 
 const dateRange = (start, end, current) =>
-  [start, current ? 'Present' : end].filter(Boolean).join(' – ')
+  [formatCvDate(start), current ? 'Present' : formatCvDate(end)].filter(Boolean).join(' – ')
 
 // Two-column layout: tinted sidebar (contact, skills) + main column (profile, education, experience).
 function ModernTemplate({ resumeInfo }) {
@@ -153,7 +154,7 @@ function ModernTemplate({ resumeInfo }) {
                     <div className='flex justify-between gap-3 text-sm'>
                       <h4 className='font-semibold'>{item.name}</h4>
                       <span className='text-xs text-slate-500 shrink-0'>
-                        {[item.startDate, item.endDate].filter(Boolean).join(' – ')}
+                        {dateRange(item.startDate, item.endDate)}
                       </span>
                     </div>
                     {item.role && <p className='text-xs font-medium' style={{ color }}>{item.role}</p>}
@@ -173,7 +174,7 @@ function ModernTemplate({ resumeInfo }) {
                   <div key={index} className='cv-entry'>
                     <div className='flex justify-between gap-3 text-sm'>
                       <h4 className='font-semibold'>{item.name}</h4>
-                      <span className='text-xs text-slate-500 shrink-0'>{item.date}</span>
+                      <span className='text-xs text-slate-500 shrink-0'>{formatCvDate(item.date)}</span>
                     </div>
                     {item.issuer && <p className='text-xs font-medium' style={{ color }}>{item.issuer}</p>}
                     {item.credentialId && <p className='text-xs'>{item.credentialId}</p>}

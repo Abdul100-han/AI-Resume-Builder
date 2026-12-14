@@ -1,5 +1,6 @@
 import React from 'react'
 import { filledCertifications } from '@/lib/resume'
+import { formatCvDate } from '@/lib/years'
 
 function CertificationsPreview({ resumeInfo }) {
   const items = filledCertifications(resumeInfo?.certifications)
@@ -19,7 +20,7 @@ function CertificationsPreview({ resumeInfo }) {
           <h2 className='text-sm font-bold' style={{ color: resumeInfo?.themeColor }}>{item.name}</h2>
           <h2 className='text-xs flex justify-between gap-2'>
             <span>{item.issuer}</span>
-            <span>{item.date}</span>
+            <span>{formatCvDate(item.date)}</span>
           </h2>
           {item.credentialId && <p className='text-xs my-1'>{item.credentialId}</p>}
         </div>

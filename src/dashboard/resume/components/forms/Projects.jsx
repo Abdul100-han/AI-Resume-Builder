@@ -7,6 +7,8 @@ import React, { useContext, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import BackendApi from './../../../../../service/BackendApi'
 import { toast } from 'sonner'
+import CvDateInput from '@/components/custom/CvDateInput'
+import { isEndBeforeStart } from '@/lib/years'
 
 const blank = () => ({ name: '', role: '', startDate: '', endDate: '', url: '', description: '' })
 
@@ -34,9 +36,9 @@ function Projects() {
     BackendApi.updateResume(params.resumeId, { projects: list }).then(() => {
       setLoading(false)
       toast('Details updated !')
-    }, () => {
+    }, (error) => {
       setLoading(false)
-      toast('Server Error, Please try again!')
+      toast(error?.response?.data?.message || 'Server Error, Please try again!')
     })
   }
 
@@ -61,12 +63,15 @@ function Projects() {
             </div>
             <div>
               <label>Start Date</label>
-              <Input type='date' name='startDate' value={item?.startDate || ''} onChange={(e) => handleChange(e, index)} />
+              <CvDateInput label='Start date' value={item?.startDate} onChange={(value) => handleChange({ target: { name: 'startDate', value } }, index)} />
             </div>
             <div>
               <label>End Date</label>
-              <Input type='date' name='endDate' value={item?.endDate || ''} onChange={(e) => handleChange(e, index)} />
+              <CvDateInput label='End date' value={item?.endDate} onChange={(value) => handleChange({ target: { name: 'endDate', value } }, index)} />
             </div>
+            {isEndBeforeStart(item?.startDate, item?.endDate) && (
+              <p className='col-span-2 -mt-1 text-xs text-red-600'>The end date is before the start date.</p>
+            )}
             <div className='col-span-2'>
               <label>Description</label>
               <Textarea name='description' value={item?.description || ''} onChange={(e) => handleChange(e, index)} />
