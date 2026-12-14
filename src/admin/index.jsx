@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import BackendApi from '../../service/BackendApi'
 import { LoaderCircle } from 'lucide-react'
+import { useAuth } from '@/context/AuthContext'
 
 const emptyForm = {
   jobTitle: '',
@@ -13,9 +14,8 @@ const emptyForm = {
 }
 
 function AdminDashboard() {
-  const [token, setToken] = useState(() => localStorage.getItem('adminToken') || '')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  // RequireAuth role='admin' guards this route, so an admin is always signed in here.
+  const { logout } = useAuth()
   const [jobs, setJobs] = useState([])
   const [form, setForm] = useState(emptyForm)
   const [editingId, setEditingId] = useState(null)
@@ -29,32 +29,8 @@ function AdminDashboard() {
   }
 
   useEffect(() => {
-    if (token) loadJobs()
-  }, [token])
-
-  const onLogin = (event) => {
-    event.preventDefault()
-    setLoading(true)
-    setMessage('')
-    BackendApi.login(email, password)
-      .then((resp) => {
-        localStorage.setItem('adminToken', resp.data.token)
-        setToken(resp.data.token)
-        setPassword('')
-      })
-      .catch((error) => {
-        setMessage(error.response?.data?.message || 'Login failed')
-      })
-      .finally(() => setLoading(false))
-  }
-
-  const onLogout = () => {
-    localStorage.removeItem('adminToken')
-    setToken('')
-    setJobs([])
-    setForm(emptyForm)
-    setEditingId(null)
-  }
+    loadJobs()
+  }, [])
 
   const onSubmit = (event) => {
     event.preventDefault()
@@ -106,23 +82,6 @@ function AdminDashboard() {
       .catch((error) => setMessage(error.response?.data?.message || 'Could not delete vacancy'))
   }
 
-  if (!token) {
-    return (
-      <div className="max-w-md mx-auto p-10">
-        <h2 className="font-bold text-3xl">Admin sign in</h2>
-        <p className="text-gray-500 mt-2">Post and manage job vacancies.</p>
-        <form className="mt-8 space-y-4" onSubmit={onLogin}>
-          <Input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <Input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          {message && <p className="text-sm text-red-600">{message}</p>}
-          <Button type="submit" disabled={loading}>
-            {loading ? <LoaderCircle className="animate-spin" /> : 'Sign in'}
-          </Button>
-        </form>
-      </div>
-    )
-  }
-
   return (
     <div className="p-10 md:px-20 lg:px-32">
       <div className="flex items-center justify-between gap-4">
@@ -130,7 +89,7 @@ function AdminDashboard() {
           <h2 className="font-bold text-3xl">Job vacancies</h2>
           <p className="text-gray-500">Create openings students can match against their CV.</p>
         </div>
-        <Button variant="outline" onClick={onLogout}>Sign out</Button>
+        <Button variant="outline" onClick={logout}>Sign out</Button>
       </div>
 
       <form onSubmit={onSubmit} className="mt-8 grid gap-3 border rounded-lg p-5">

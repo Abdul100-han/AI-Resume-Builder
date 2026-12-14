@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { LoaderCircle } from 'lucide-react'
 import { ResumeInfoContext } from '@/context/ResumeInfoContext'
 import BackendApi from './../../../../../service/BackendApi'
-import { getLocalUser } from '@/lib/localUser'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 function Skills() {
@@ -45,9 +44,8 @@ function Skills() {
 
         setLoading(true);
         const skills = (skillsList ?? []).map(({ id, ...rest }) => rest)
-        const user = getLocalUser()
 
-        BackendApi.updateResume(resumeId, { skills }, user.email).then(() => {
+        BackendApi.updateResume(resumeId, { skills }).then(() => {
             setLoading(false)
             toast('Details updated !')
         }, () => {

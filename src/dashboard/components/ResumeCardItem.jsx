@@ -21,7 +21,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import BackendApi from './../../../service/BackendApi'
-import { getLocalUser } from '@/lib/localUser'
 import { toast } from 'sonner'
 
 function ResumeCardItem({resume,refreshData}) {
@@ -36,7 +35,7 @@ function ResumeCardItem({resume,refreshData}) {
 
   const onDelete=()=>{
     setLoading(true);
-    BackendApi.deleteResume(resume.id, getLocalUser().email).then(()=>{
+    BackendApi.deleteResume(resume.id).then(()=>{
       toast('Resume Deleted!');
       refreshData()
       setLoading(false);

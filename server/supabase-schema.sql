@@ -21,13 +21,15 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- users: students (identified by email, no password) and admins (bcrypt password)
+-- users: students and admins, both signing in with email + bcrypt password.
+-- A null password marks a student account created before sign-up existed; the
+-- student sets a password by registering with the same email (see authController).
 -- ---------------------------------------------------------------------------
 create table if not exists public.users (
   id              uuid primary key default gen_random_uuid(),
   name            text not null,
   email           text not null unique check (email = lower(email)),
-  password        text,                                   -- bcrypt hash; null for students
+  password        text,                                   -- bcrypt hash; null = not yet claimed
   role            text not null default 'student' check (role in ('student', 'admin')),
   personal_info   jsonb not null default '{}'::jsonb      check (jsonb_typeof(personal_info) = 'object'),
   education       jsonb not null default '[]'::jsonb      check (jsonb_typeof(education) = 'array'),
@@ -68,6 +70,9 @@ create table if not exists public.resumes (
   skills          jsonb not null default '[]'::jsonb check (jsonb_typeof(skills) = 'array'),
   certifications  jsonb not null default '[]'::jsonb check (jsonb_typeof(certifications) = 'array'),
   projects        jsonb not null default '[]'::jsonb check (jsonb_typeof(projects) = 'array'),
+  referees        jsonb not null default '[]'::jsonb check (jsonb_typeof(referees) = 'array'),
+  memberships     jsonb not null default '[]'::jsonb check (jsonb_typeof(memberships) = 'array'),
+  hobbies         jsonb not null default '[]'::jsonb check (jsonb_typeof(hobbies) = 'array'),
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
   constraint resumes_user_resume_id_key unique (user_id, resume_id)
@@ -90,6 +95,11 @@ create table if not exists public.job_vacancies (
   company          text not null,
   description      text not null,
   required_skills  jsonb not null default '[]'::jsonb check (jsonb_typeof(required_skills) = 'array'),
+  location            text,
+  application_url     text,                                -- where to apply online
+  application_email   text,                                -- or apply by email
+  application_contact text,                                -- contact person / phone / office
+  closing_date        date,
   posted_date      timestamptz not null default now(),
   posted_by        uuid references public.users (id) on delete set null,
   created_at       timestamptz not null default now(),
@@ -114,6 +124,28 @@ alter table public.users         enable row level security;
 alter table public.resumes       enable row level security;
 alter table public.job_vacancies enable row level security;
 
--- Existing projects created before certifications/projects: add the columns if missing.
+-- ---------------------------------------------------------------------------
+-- Migrations for databases created from an older version of this file.
+-- Each statement is a no-op when the column/index is already there.
+-- ---------------------------------------------------------------------------
+
+-- users: password sign-in for students and admins.
+alter table public.users add column if not exists password text;
+alter table public.users alter column role set default 'student';
+-- The unique constraint above already creates this index; this only adds it to
+-- databases that lost it. Login and registration look users up by email.
+create unique index if not exists users_email_key on public.users (email);
+
+-- resumes: CV sections.
 alter table public.resumes add column if not exists certifications jsonb not null default '[]'::jsonb;
-alter table public.resumes add column if not exists projects jsonb not null default '[]'::jsonb;
+alter table public.resumes add column if not exists projects       jsonb not null default '[]'::jsonb;
+alter table public.resumes add column if not exists referees       jsonb not null default '[]'::jsonb;
+alter table public.resumes add column if not exists memberships    jsonb not null default '[]'::jsonb;
+alter table public.resumes add column if not exists hobbies        jsonb not null default '[]'::jsonb;
+
+-- job_vacancies: how to apply.
+alter table public.job_vacancies add column if not exists location            text;
+alter table public.job_vacancies add column if not exists application_url     text;
+alter table public.job_vacancies add column if not exists application_email   text;
+alter table public.job_vacancies add column if not exists application_contact text;
+alter table public.job_vacancies add column if not exists closing_date        date;

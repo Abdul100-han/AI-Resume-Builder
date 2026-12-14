@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import { LayoutGrid } from 'lucide-react'
 import { ResumeInfoContext } from '@/context/ResumeInfoContext'
 import BackendApi from './../../../../service/BackendApi'
-import { getLocalUser } from '@/lib/localUser'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
@@ -29,7 +28,7 @@ function ThemeColor() {
             ...resumeInfo,
             themeColor:color
         });
-        BackendApi.updateResume(resumeId, { themeColor: color }, getLocalUser().email).then(()=>{
+        BackendApi.updateResume(resumeId, { themeColor: color }).then(()=>{
             toast('Theme Color Updated')
         },()=>{
             toast('Server Error, Please try again!')

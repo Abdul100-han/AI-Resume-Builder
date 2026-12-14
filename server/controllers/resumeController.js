@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto'
 import { getSupabase } from '../config/db.js'
 import { profileSeed } from '../lib/studentProfile.js'
 import { isUuid, resumeFromRow, resumeToRow, unwrap } from '../lib/mappers.js'
-import { findOrCreateStudent, findUserByEmail, normalizeEmail, updateUser } from '../lib/userStore.js'
+import { findUserById, updateUser } from '../lib/userStore.js'
 
 const filled = (item, keys) => keys.some((key) => String(item?.[key] || '').replace(/<[^>]*>/g, '').trim())
 
@@ -72,6 +72,11 @@ const notFound = (res) => res.status(404).json({ message: 'Resume not found' })
 
 const resumes = () => getSupabase().from('resumes')
 
+// Write routes run protect + studentOnly first, so req.user is the signed-in student.
+// Ownership always comes from that token, never from an email in the request.
+const currentStudent = (req) => findUserById(req.user.id)
+const signedOut = (res) => res.status(401).json({ message: 'Not authorized' })
+
 // A resume the given student owns, or null.
 async function findOwnedResume(id, user) {
   if (!user || !isUuid(id)) return null
@@ -115,13 +120,13 @@ async function mirrorStudent(user, resume, body) {
 
 export const createResume = async (req, res) => {
   try {
-    const email = normalizeEmail(req.body.email)
     const title = String(req.body.title || '').trim()
-    if (!email || !title) {
-      return res.status(400).json({ message: 'email and title are required' })
+    if (!title) {
+      return res.status(400).json({ message: 'title is required' })
     }
 
-    const user = await findOrCreateStudent(email, req.body.name)
+    const user = await currentStudent(req)
+    if (!user) return signedOut(res)
     // Pre-fill the new CV from the student profile (name, department, skills, …).
     const seed = profileSeed(user)
     const row = unwrap(await resumes()
@@ -140,8 +145,7 @@ export const createResume = async (req, res) => {
         experience: [],
         education: seed?.education || [],
         skills: seed?.skills || [],
-        certifications: [],
-        projects: [],
+        // certifications / projects omitted so older databases (before ALTER TABLE) can still create CVs.
       }))
       .select('*')
       .single())
@@ -154,15 +158,7 @@ export const createResume = async (req, res) => {
 
 export const getResumes = async (req, res) => {
   try {
-    const email = normalizeEmail(req.query.email)
-    if (!email) {
-      return res.status(400).json({ message: 'email is required' })
-    }
-
-    const user = await findUserByEmail(email)
-    if (!user) return res.json([])
-
-    const rows = unwrap(await resumes().select('*').eq('user_id', user.id).order('updated_at', { ascending: false }))
+    const rows = unwrap(await resumes().select('*').eq('user_id', req.user.id).order('updated_at', { ascending: false }))
     return res.json(rows.map(resumeFromRow))
   } catch (error) {
     return res.status(500).json({ message: error.message })
@@ -182,12 +178,8 @@ export const getResumeById = async (req, res) => {
 
 export const updateResume = async (req, res) => {
   try {
-    const email = normalizeEmail(req.query.email)
-    if (!email) {
-      return res.status(400).json({ message: 'email is required' })
-    }
-
-    const user = await findUserByEmail(email)
+    const user = await currentStudent(req)
+    if (!user) return signedOut(res)
     const resume = await findOwnedResume(req.params.id, user)
     if (!resume) return notFound(res)
 
@@ -224,15 +216,9 @@ export const updateResume = async (req, res) => {
 
 export const deleteResume = async (req, res) => {
   try {
-    const email = normalizeEmail(req.query.email)
-    if (!email) {
-      return res.status(400).json({ message: 'email is required' })
-    }
+    if (!isUuid(req.params.id)) return notFound(res)
 
-    const user = await findUserByEmail(email)
-    if (!user || !isUuid(req.params.id)) return notFound(res)
-
-    const rows = unwrap(await resumes().delete().eq('id', req.params.id).eq('user_id', user.id).select('id'))
+    const rows = unwrap(await resumes().delete().eq('id', req.params.id).eq('user_id', req.user.id).select('id'))
     return rows.length ? res.json({ message: 'Resume deleted' }) : notFound(res)
   } catch (error) {
     return res.status(500).json({ message: error.message })
@@ -242,10 +228,9 @@ export const deleteResume = async (req, res) => {
 // Create-or-replace a CV by its client-side resumeId, and copy its details onto the student.
 export const syncResume = async (req, res) => {
   try {
-    const email = normalizeEmail(req.body.email)
-    const resumeId = req.body.resumeId?.trim()
-    if (!email || !resumeId) {
-      return res.status(400).json({ message: 'email and resumeId are required' })
+    const resumeId = String(req.body.resumeId || '').trim()
+    if (!resumeId) {
+      return res.status(400).json({ message: 'resumeId is required' })
     }
 
     const skills = cleanSkills(req.body.skills)
@@ -261,16 +246,15 @@ export const syncResume = async (req, res) => {
       jobTitle: req.body.jobTitle,
     }
 
-    let user = await findOrCreateStudent(email, req.body.name)
-    if (user.role === 'student') {
-      user = await updateUser(user.id, {
-        name: req.body.name || user.name,
-        skills,
-        education,
-        experience,
-        personalInfo,
-      })
-    }
+    let user = await currentStudent(req)
+    if (!user) return signedOut(res)
+    user = await updateUser(user.id, {
+      name: req.body.name || user.name,
+      skills,
+      education,
+      experience,
+      personalInfo,
+    })
 
     const row = unwrap(await resumes()
       .upsert(resumeToRow({

@@ -7,14 +7,18 @@ import {
   syncResume,
   updateResume,
 } from '../controllers/resumeController.js'
+import { protect, studentOnly } from '../middleware/auth.js'
 
 const router = Router()
+const student = [protect, studentOnly]
 
-router.get('/', getResumes)
-router.post('/', createResume)
-router.put('/sync', syncResume)
+router.get('/', student, getResumes)
+router.post('/', student, createResume)
+router.put('/sync', student, syncResume)
+router.post('/sync', student, syncResume)
+// Public: share links (/my-resume/:id/view) open without signing in.
 router.get('/:id', getResumeById)
-router.put('/:id', updateResume)
-router.delete('/:id', deleteResume)
+router.put('/:id', student, updateResume)
+router.delete('/:id', student, deleteResume)
 
 export default router

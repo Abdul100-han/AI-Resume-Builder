@@ -6,7 +6,6 @@ import { LoaderCircle } from 'lucide-react'
 import React, { useContext, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import BackendApi from './../../../../../service/BackendApi'
-import { getLocalUser } from '@/lib/localUser'
 import { toast } from 'sonner'
 
 function Education() {
@@ -52,7 +51,7 @@ function Education() {
     setLoading(true)
     const education = (educationalList ?? []).map(({ id, ...rest }) => rest)
 
-    BackendApi.updateResume(params.resumeId, { education }, getLocalUser().email).then(()=>{
+    BackendApi.updateResume(params.resumeId, { education }).then(()=>{
       setLoading(false)
       toast('Details updated !')
     },()=>{

@@ -4,7 +4,7 @@
 
 A web app where Kano State Polytechnic final-year students and recent graduates can:
 
-1. Save a **student profile** (department, academic status, graduation year, target roles, skills). No password is needed.
+1. **Sign up** at `/register` with your email and a password, then save a **student profile** (department, academic status, graduation year, target roles, skills).
 2. Build a **CV** with AI-assisted summaries and bullet points (Google Gemini), choose between **two professional templates**, and export a clean **PDF**.
 3. See **job vacancies ranked by NLP match score**, with matched, partly matched and missing skills and a plain-English reason for each score.
 
@@ -84,11 +84,11 @@ npm run dev      # app on http://localhost:5173
 
 | What | Where |
 |------|-------|
-| **Admin login** | `/admin`, email `admin@local.dev`, password `admin123` (or your `server/.env` values) |
-| **Demo students** | `/profile`, then **Demo accounts** (visible in development, or set `VITE_DEMO_MODE=true`) |
+| **Admin login** | `/login`, email `admin@local.dev`, password `admin123` (or your `server/.env` values) |
+| **Demo students** | `/login` as `aisha.bello@demo.local` or `ibrahim.yakubu@demo.local`, password `Student123!` — or one click under **Demo accounts** (visible in development, or set `VITE_DEMO_MODE=true`) |
 | **Job matches** | `/jobs` |
 
-Students are identified by an email stored in the browser, so switching demo accounts simply changes that email.
+Students and admins sign in with email and password (JWT, 7 days). A student account created before sign-up existed has no password: registering with the same email sets one and keeps its CVs.
 
 ## 4. Checks
 

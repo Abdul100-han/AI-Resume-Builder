@@ -10,40 +10,68 @@ import ViewResume from './my-resume/[resumeId]/view/index.jsx'
 import AdminDashboard from './admin/index.jsx'
 import JobMatches from './jobs/index.jsx'
 import StudentProfile from './profile/index.jsx'
+import SignIn from './auth/SignIn.jsx'
+import SignUp from './auth/SignUp.jsx'
+import { AuthLayout } from './context/AuthContext.jsx'
+import RequireAuth from './components/custom/RequireAuth.jsx'
 
 const router=createBrowserRouter([
   {
-    path:'/',
-    element:<Home/>
-  },
-  {
-    element:<App/>,
+    element:<AuthLayout/>,
     children:[
       {
-        path:'/dashboard',
-        element:<Dashboard/>
+        path:'/',
+        element:<Home/>
       },
       {
-        path:'/profile',
-        element:<StudentProfile/>
+        element:<App/>,
+        children:[
+          {
+            path:'/login',
+            element:<SignIn/>
+          },
+          {
+            path:'/register',
+            element:<SignUp/>
+          },
+          {
+            element:<RequireAuth role='student'/>,
+            children:[
+              {
+                path:'/dashboard',
+                element:<Dashboard/>
+              },
+              {
+                path:'/profile',
+                element:<StudentProfile/>
+              },
+              {
+                path:'/dashboard/resume/:resumeId/edit',
+                element:<EditResume/>
+              },
+              {
+                path:'/jobs',
+                element:<JobMatches/>
+              },
+            ]
+          },
+          {
+            element:<RequireAuth role='admin'/>,
+            children:[
+              {
+                path:'/admin',
+                element:<AdminDashboard/>
+              },
+            ]
+          },
+        ]
       },
       {
-        path:'/dashboard/resume/:resumeId/edit',
-        element:<EditResume/>
-      },
-      {
-        path:'/jobs',
-        element:<JobMatches/>
-      },
-      {
-        path:'/admin',
-        element:<AdminDashboard/>
-      },
+        // Public: share links open without signing in.
+        path:'/my-resume/:resumeId/view',
+        element:<ViewResume/>
+      }
     ]
-  },
-  {
-    path:'/my-resume/:resumeId/view',
-    element:<ViewResume/>
   }
 ])
 

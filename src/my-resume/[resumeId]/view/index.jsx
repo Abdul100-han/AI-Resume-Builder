@@ -11,11 +11,15 @@ import { normalizeResume } from '@/lib/resume'
 import { toast } from 'sonner'
 import { RWebShare } from 'react-web-share'
 import { Download, Pencil, Share2 } from 'lucide-react'
+import { useAuth } from '@/context/AuthContext'
 
 function ViewResume() {
     const [resumeInfo, setResumeInfo] = useState()
     const [failed, setFailed] = useState(false)
     const { resumeId } = useParams()
+    const { user } = useAuth()
+    // Anyone with the link can view; only the owner sees Edit and saves template changes.
+    const isOwner = Boolean(user && resumeInfo && resumeInfo.userId === user.id)
 
     useEffect(() => {
         BackendApi.getResumeById(resumeId)
@@ -48,10 +52,12 @@ function ViewResume() {
                         Pick a template, then download it as a PDF or share this link with employers.
                     </p>
                     <div className='flex flex-wrap justify-center gap-3 my-8'>
-                        <TemplateSelector />
-                        <Link to={`/dashboard/resume/${resumeId}/edit`}>
-                            <Button variant='outline' size='sm' className='flex gap-2'><Pencil className='h-4 w-4' /> Edit</Button>
-                        </Link>
+                        <TemplateSelector persist={isOwner} />
+                        {isOwner && (
+                            <Link to={`/dashboard/resume/${resumeId}/edit`}>
+                                <Button variant='outline' size='sm' className='flex gap-2'><Pencil className='h-4 w-4' /> Edit</Button>
+                            </Link>
+                        )}
                         <Button size='sm' className='flex gap-2' onClick={() => window.print()} disabled={!resumeInfo}>
                             <Download className='h-4 w-4' /> Download PDF
                         </Button>

@@ -3,18 +3,18 @@ import { Link } from 'react-router-dom'
 import AddResume from './components/AddResume'
 import BackendApi from './../../service/BackendApi';
 import ResumeCardItem from './components/ResumeCardItem';
-import { getLocalUser } from '@/lib/localUser';
+import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 
 function Dashboard() {
 
-  const user = getLocalUser();
+  const { user } = useAuth();
   const [resumeList,setResumeList]=useState([]);
   const [profile,setProfile]=useState(null);
   const [loading,setLoading]=useState(true);
   useEffect(()=>{
     GetResumesList()
-    BackendApi.getProfile(user.email)
+    BackendApi.getProfile()
       .then((resp)=>setProfile(resp.data.studentProfile))
       .catch(()=>setProfile(null))
   },[])
@@ -24,7 +24,7 @@ function Dashboard() {
    */
   const GetResumesList=()=>{
     setLoading(true)
-    BackendApi.getResumes(user.email)
+    BackendApi.getResumes()
     .then(resp=>{
       const list = resp?.data
       setResumeList(Array.isArray(list) ? list : []);

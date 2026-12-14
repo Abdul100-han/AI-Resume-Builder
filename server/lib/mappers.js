@@ -77,6 +77,9 @@ const RESUME_COLUMNS = {
   skills: 'skills',
   certifications: 'certifications',
   projects: 'projects',
+  referees: 'referees',
+  memberships: 'memberships',
+  hobbies: 'hobbies',
 }
 
 export function resumeFromRow(row) {
@@ -100,6 +103,9 @@ export function resumeFromRow(row) {
     skills: arrayOr(row.skills),
     certifications: arrayOr(row.certifications),
     projects: arrayOr(row.projects),
+    referees: arrayOr(row.referees),
+    memberships: arrayOr(row.memberships),
+    hobbies: arrayOr(row.hobbies),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -115,6 +121,11 @@ const JOB_COLUMNS = {
   company: 'company',
   description: 'description',
   requiredSkills: 'required_skills',
+  location: 'location',
+  applicationUrl: 'application_url',
+  applicationEmail: 'application_email',
+  applicationContact: 'application_contact',
+  closingDate: 'closing_date',
   postedDate: 'posted_date',
   postedBy: 'posted_by',
 }
@@ -127,6 +138,11 @@ export function jobFromRow(row) {
     company: row.company,
     description: row.description,
     requiredSkills: arrayOr(row.required_skills),
+    location: row.location ?? '',
+    applicationUrl: row.application_url ?? '',
+    applicationEmail: row.application_email ?? '',
+    applicationContact: row.application_contact ?? '',
+    closingDate: row.closing_date ?? '',
     postedDate: row.posted_date,
     postedBy: row.posted_by,
     createdAt: row.created_at,

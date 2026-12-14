@@ -5,7 +5,6 @@ import { LoaderCircle } from 'lucide-react';
 import React, { useContext, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom';
 import BackendApi from './../../../../../service/BackendApi';
-import { getLocalUser } from '@/lib/localUser';
 import { toast } from 'sonner';
 
 function PersonalDetail({enabledNext}) {
@@ -36,7 +35,7 @@ function PersonalDetail({enabledNext}) {
     const onSave=(e)=>{
         e.preventDefault();
         setLoading(true)
-        BackendApi.updateResume(params?.resumeId, formData || {}, getLocalUser().email).then(()=>{
+        BackendApi.updateResume(params?.resumeId, formData || {}).then(()=>{
             enabledNext(true);
             setLoading(false);
             toast("Details updated")

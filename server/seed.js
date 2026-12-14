@@ -6,6 +6,7 @@
 //
 // Only records owned by this script are touched: vacancies are matched by title + company,
 // students by their demo email, and CVs by a fixed resumeId. Nothing else is deleted.
+import bcrypt from 'bcryptjs'
 import dotenv from 'dotenv'
 import connectDB, { getSupabase } from './config/db.js'
 import { ensureAdmin } from './controllers/authController.js'
@@ -15,6 +16,8 @@ dotenv.config()
 
 const RESET = process.argv.includes('--reset')
 const INSTITUTION = 'Kano State Polytechnic'
+// Sign-in password for every demo student. Must match DEMO_PASSWORD in src/profile/DemoAccounts.jsx.
+const DEMO_STUDENT_PASSWORD = 'Student123!'
 
 // Company names are fictional.
 const JOBS = [
@@ -283,6 +286,7 @@ async function seed() {
     console.log(`  job     ${status.padEnd(7)} ${job.jobTitle} – ${job.company}`)
   }
 
+  const demoHash = await bcrypt.hash(DEMO_STUDENT_PASSWORD, 10)
   const resumeLinks = []
   for (const student of STUDENTS) {
     const { profile, resume } = student
@@ -299,6 +303,12 @@ async function seed() {
       skills: resume.skills,
       studentProfile: { ...profile, contactEmail: student.email, institution: INSTITUTION },
     }))
+
+    // Give the demo student a sign-in password. Without --reset, a password the
+    // student already set is kept; only a missing one is filled in.
+    let setPassword = getSupabase().from('users').update({ password: demoHash }).eq('id', user.id)
+    if (!RESET) setPassword = setPassword.is('password', null)
+    unwrap(await setPassword)
 
     const cv = await upsertBy('resumes', { user_id: user.id, resume_id: student.resumeId }, resumeToRow({
       userId: user.id,
@@ -318,7 +328,8 @@ async function seed() {
   console.log('\nDemo CVs (open on the frontend, e.g. http://localhost:5173):')
   console.log(resumeLinks.join('\n'))
   console.log(`\nAdmin login: ${process.env.ADMIN_EMAIL || '(ADMIN_EMAIL not set)'} / password from ADMIN_PASSWORD in server/.env`)
-  console.log('Demo students: open /profile in development and use "Demo accounts" to switch.\n')
+  console.log(`Demo students: sign in as ${STUDENTS.map((s) => s.email).join(' or ')} / ${DEMO_STUDENT_PASSWORD}`)
+  console.log('  (or use "Demo accounts" on the sign-in page in development / VITE_DEMO_MODE=true).\n')
 }
 
 seed().catch((error) => {

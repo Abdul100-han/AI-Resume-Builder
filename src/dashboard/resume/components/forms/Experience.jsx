@@ -5,7 +5,6 @@ import RichTextEditor from '../RichTextEditor'
 import { ResumeInfoContext } from '@/context/ResumeInfoContext'
 import { useParams } from 'react-router-dom'
 import BackendApi from './../../../../../service/BackendApi'
-import { getLocalUser } from '@/lib/localUser'
 import { toast } from 'sonner'
 import { LoaderCircle } from 'lucide-react'
 
@@ -77,7 +76,7 @@ function Experience() {
             endDate: rest.currentlyWorking ? '' : rest.endDate,
         }))
 
-        BackendApi.updateResume(params?.resumeId, { experience }, getLocalUser().email).then(()=>{
+        BackendApi.updateResume(params?.resumeId, { experience }).then(()=>{
             setLoading(false);
             toast('Details updated !')
         },()=>{

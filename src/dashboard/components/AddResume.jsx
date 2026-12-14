@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import BackendApi from './../../../service/BackendApi'
 import { useNavigate } from 'react-router-dom'
-import { getLocalUser } from '@/lib/localUser'
 import { toast } from 'sonner'
 
 
@@ -21,15 +20,12 @@ function AddResume() {
 
     const [openDialog,setOpenDialog]=useState(false)
     const [resumeTitle,setResumeTitle]=useState();
-    const user = getLocalUser();
     const [loading,setLoading]=useState(false);
     const navigation=useNavigate();
     const onCreate=async()=>{
         setLoading(true)
         BackendApi.createResume({
             title: resumeTitle,
-            email: user.email,
-            name: user.name,
         }).then(resp=>{
             setLoading(false);
             navigation('/dashboard/resume/'+resp.data.id+"/edit");

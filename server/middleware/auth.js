@@ -34,3 +34,12 @@ export function adminOnly(req, res, next) {
   }
   next()
 }
+
+// Student profile, CVs and job matching belong to student accounts only, so an
+// admin account can never be turned into (or overwritten as) a student profile.
+export function studentOnly(req, res, next) {
+  if (req.user?.role !== 'student') {
+    return res.status(403).json({ message: 'Student account required' })
+  }
+  next()
+}

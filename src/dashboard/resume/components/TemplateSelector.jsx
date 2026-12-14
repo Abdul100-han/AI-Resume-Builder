@@ -6,7 +6,6 @@ import { toast } from 'sonner'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { ResumeInfoContext } from '@/context/ResumeInfoContext'
-import { getLocalUser } from '@/lib/localUser'
 import BackendApi from './../../../../service/BackendApi'
 import { TEMPLATES, templateId } from './templates/templates'
 
@@ -43,7 +42,7 @@ function TemplateSelector({ persist = true }) {
     if (id === current) return
     setResumeInfo({ ...resumeInfo, template: id })
     if (!persist) return
-    BackendApi.updateResume(resumeId, { template: id }, getLocalUser().email).then(
+    BackendApi.updateResume(resumeId, { template: id }).then(
       () => toast('Template updated'),
       () => toast('Template applied here, but only the CV owner can save it.')
     )

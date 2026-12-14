@@ -5,25 +5,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import BackendApi from '../../service/BackendApi'
-import { getLocalUser, saveLocalUser } from '@/lib/localUser'
+import { useAuth } from '@/context/AuthContext'
+import { DEPARTMENTS, INSTITUTION, fieldClass } from '@/lib/studentOptions'
 import { toast } from 'sonner'
 import DemoAccounts from './DemoAccounts'
-
-const DEPARTMENTS = [
-  'Computer Science',
-  'Software Engineering / HND SWD',
-  'Mass Communication',
-  'Electrical Engineering',
-  'Business Administration',
-  'Accountancy',
-  'Civil Engineering',
-  'Mechanical Engineering',
-]
 
 const emptyProfile = {
   fullName: '',
   contactEmail: '',
-  institution: 'Kano State Polytechnic',
+  institution: INSTITUTION,
   department: '',
   academicStatus: '',
   graduationYear: '',
@@ -31,23 +21,23 @@ const emptyProfile = {
   skillsSummary: '',
 }
 
-const fieldClass = 'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm'
 const SAVED_FLAG = 'resume-builder-profile-saved'
 
 function StudentProfile() {
-  const [ownerEmail, setOwnerEmail] = useState('')
+  const { user } = useAuth()
   const [form, setForm] = useState(null)
   const [customDepartment, setCustomDepartment] = useState('')
   const [loading, setLoading] = useState(false)
 
+  // Loads again when the signed-in account changes (demo account switch).
   useEffect(() => {
     if (sessionStorage.getItem(SAVED_FLAG)) {
       sessionStorage.removeItem(SAVED_FLAG)
       toast('Student profile saved')
     }
-    const user = getLocalUser()
-    setOwnerEmail(user.email)
-    BackendApi.getProfile(user.email)
+    if (!user) return
+    setForm(null)
+    BackendApi.getProfile()
       .then((resp) => {
         const profile = { ...emptyProfile, ...(resp.data.studentProfile || {}) }
         const known = DEPARTMENTS.includes(profile.department)
@@ -55,14 +45,14 @@ function StudentProfile() {
         setForm({
           ...profile,
           department: known || !profile.department ? profile.department : 'Other',
-          fullName: profile.fullName || (user.name !== 'Guest' ? user.name : ''),
+          fullName: profile.fullName || user.name || '',
         })
       })
       .catch(() => {
         setForm(emptyProfile)
         toast('Could not load the profile. Check that the API server is running and Supabase is configured, then refresh.')
       })
-  }, [])
+  }, [user])
 
   const setField = (name, value) => setForm((current) => ({ ...current, [name]: value }))
 
@@ -71,12 +61,10 @@ function StudentProfile() {
     const department = form.department === 'Other' ? customDepartment.trim() : form.department
     setLoading(true)
     BackendApi.saveProfile({
-      email: getLocalUser().email,
       ...form,
       department,
     })
-      .then((resp) => {
-        saveLocalUser({ name: resp.data.name })
+      .then(() => {
         sessionStorage.setItem(SAVED_FLAG, '1')
         window.location.reload()
       })
@@ -91,7 +79,7 @@ function StudentProfile() {
       <p className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">Kano State Polytechnic</p>
       <h2 className="mt-2 font-bold text-3xl">Student profile</h2>
       <p className="mt-2 max-w-2xl text-gray-500">
-        Final-year students and recent graduates can save their academic details here. New resumes start from this profile. No password is required.
+        Final-year students and recent graduates can save their academic details here. New resumes start from this profile.
       </p>
 
       {!form ? (
@@ -105,7 +93,7 @@ function StudentProfile() {
           <div>
             <label className="text-sm" htmlFor="contactEmail">Contact email</label>
             <Input id="contactEmail" type="email" value={form.contactEmail} onChange={(e) => setField('contactEmail', e.target.value)} required />
-            <p className="mt-1 text-xs text-gray-500">Shown on your CV. This browser session stays linked to {ownerEmail}.</p>
+            <p className="mt-1 text-xs text-gray-500">Shown on your CV. You sign in with {user?.email}.</p>
           </div>
           <div>
             <label className="text-sm" htmlFor="institution">Institution</label>
@@ -157,7 +145,7 @@ function StudentProfile() {
         </form>
       )}
 
-      <DemoAccounts currentEmail={ownerEmail} />
+      <DemoAccounts />
     </div>
   )
 }

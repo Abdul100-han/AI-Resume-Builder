@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import BackendApi from '../../service/BackendApi'
-import { getLocalUser } from '@/lib/localUser'
 import { Button } from '@/components/ui/button'
 
 const BAND_STYLES = {
@@ -99,8 +98,7 @@ function JobMatches() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    const user = getLocalUser()
-    BackendApi.getJobMatches(user.email)
+    BackendApi.getJobMatches()
       .then((resp) => {
         setResults(resp.data.results || [])
         setSkills(resp.data.skills || [])

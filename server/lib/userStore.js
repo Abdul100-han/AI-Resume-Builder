@@ -1,8 +1,18 @@
-// User lookups shared by the profile, resume and match controllers.
+// User lookups shared by the auth, profile, resume and match controllers.
 import { getSupabase } from '../config/db.js'
 import { USER_PUBLIC_FIELDS, unwrap, userFromRow, userToRow } from './mappers.js'
 
 export const normalizeEmail = (value) => String(value || '').toLowerCase().trim()
+
+export async function findUserById(id) {
+  if (!id) return null
+  const row = unwrap(await getSupabase()
+    .from('users')
+    .select(USER_PUBLIC_FIELDS)
+    .eq('id', id)
+    .maybeSingle())
+  return userFromRow(row)
+}
 
 export async function findUserByEmail(email) {
   const row = unwrap(await getSupabase()
@@ -13,16 +23,23 @@ export async function findUserByEmail(email) {
   return userFromRow(row)
 }
 
+// Auth only: the one lookup that returns the password hash. Never send its result to a client.
+export async function findCredentialsByEmail(email) {
+  return unwrap(await getSupabase()
+    .from('users')
+    .select('id, name, email, role, password')
+    .eq('email', normalizeEmail(email))
+    .maybeSingle())
+}
+
+// Throws on a duplicate email (Postgres code 23505 is kept on the error).
 export async function insertUser(user) {
-  const supabase = getSupabase()
-  const { data, error } = await supabase
+  const { data, error } = await getSupabase()
     .from('users')
     .insert(userToRow({ ...user, email: normalizeEmail(user.email) }))
     .select(USER_PUBLIC_FIELDS)
     .single()
-  // 23505 = unique violation: a parallel request created the same email first.
-  if (error?.code === '23505') return findUserByEmail(user.email)
-  if (error) throw new Error(error.message)
+  if (error) throw Object.assign(new Error(error.message), { code: error.code })
   return userFromRow(data)
 }
 
@@ -34,11 +51,4 @@ export async function updateUser(id, changes) {
     .select(USER_PUBLIC_FIELDS)
     .single())
   return userFromRow(row)
-}
-
-// Students have no password: the first request that uses an email creates the account.
-export async function findOrCreateStudent(email, name) {
-  const existing = await findUserByEmail(email)
-  if (existing) return existing
-  return insertUser({ name: name || 'Guest', email, role: 'student' })
 }

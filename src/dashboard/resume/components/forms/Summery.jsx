@@ -4,7 +4,6 @@ import { ResumeInfoContext } from '@/context/ResumeInfoContext'
 import React, { useContext, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom';
 import BackendApi from './../../../../../service/BackendApi';
-import { getLocalUser } from '@/lib/localUser';
 import { Brain, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { generateJson, hasGeminiKey } from './../../../../../service/AIModal';
@@ -51,7 +50,7 @@ function Summery({enabledNext}) {
         e.preventDefault();
        
         setLoading(true)
-        BackendApi.updateResume(params?.resumeId, { summery }, getLocalUser().email).then(()=>{
+        BackendApi.updateResume(params?.resumeId, { summery }).then(()=>{
             enabledNext(true);
             setLoading(false);
             toast("Details updated")

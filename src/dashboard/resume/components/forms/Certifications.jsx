@@ -5,7 +5,6 @@ import { LoaderCircle } from 'lucide-react'
 import React, { useContext, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import BackendApi from './../../../../../service/BackendApi'
-import { getLocalUser } from '@/lib/localUser'
 import { toast } from 'sonner'
 
 const blank = () => ({ name: '', issuer: '', date: '', credentialId: '' })
@@ -31,7 +30,7 @@ function Certifications() {
 
   const onSave = () => {
     setLoading(true)
-    BackendApi.updateResume(params.resumeId, { certifications: list }, getLocalUser().email).then(() => {
+    BackendApi.updateResume(params.resumeId, { certifications: list }).then(() => {
       setLoading(false)
       toast('Details updated !')
     }, () => {
