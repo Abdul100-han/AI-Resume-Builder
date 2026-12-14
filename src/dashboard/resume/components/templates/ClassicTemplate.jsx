@@ -6,6 +6,9 @@ import EducationalPreview from '../preview/EducationalPreview'
 import SkillsPreview from '../preview/SkillsPreview'
 import CertificationsPreview from '../preview/CertificationsPreview'
 import ProjectsPreview from '../preview/ProjectsPreview'
+import MembershipsPreview from '../preview/MembershipsPreview'
+import HobbiesPreview from '../preview/HobbiesPreview'
+import RefereesPreview from '../preview/RefereesPreview'
 import { DEFAULT_THEME } from './templates'
 
 function ClassicTemplate({ resumeInfo }) {
@@ -21,6 +24,9 @@ function ClassicTemplate({ resumeInfo }) {
       <ProjectsPreview resumeInfo={resumeInfo} />
       <CertificationsPreview resumeInfo={resumeInfo} />
       <SkillsPreview resumeInfo={resumeInfo} />
+      <MembershipsPreview resumeInfo={resumeInfo} />
+      <HobbiesPreview resumeInfo={resumeInfo} />
+      <RefereesPreview resumeInfo={resumeInfo} />
     </div>
   )
 }

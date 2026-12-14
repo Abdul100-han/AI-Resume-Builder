@@ -5,13 +5,21 @@ import { Textarea } from '@/components/ui/textarea'
 import BackendApi from '../../service/BackendApi'
 import { LoaderCircle } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import HowToApply from '@/components/custom/HowToApply'
 
 const emptyForm = {
   jobTitle: '',
   company: '',
   description: '',
   requiredSkills: '',
+  location: '',
+  closingDate: '',
+  applicationUrl: '',
+  applicationEmail: '',
+  applicationContact: '',
 }
+
+const APPLICATION_KEYS = ['applicationUrl', 'applicationEmail', 'applicationContact']
 
 function AdminDashboard() {
   // RequireAuth role='admin' guards this route, so an admin is always signed in here.
@@ -34,14 +42,14 @@ function AdminDashboard() {
 
   const onSubmit = (event) => {
     event.preventDefault()
-    setLoading(true)
     setMessage('')
-    const payload = {
-      jobTitle: form.jobTitle,
-      company: form.company,
-      description: form.description,
-      requiredSkills: form.requiredSkills,
+    // Same rule as the API: students must be told how to apply.
+    if (!APPLICATION_KEYS.some((key) => form[key].trim())) {
+      setMessage('Add at least one way to apply: an application link, an application email, or contact details.')
+      return
     }
+    setLoading(true)
+    const payload = { ...form }
     const request = editingId
       ? BackendApi.updateJob(editingId, payload)
       : BackendApi.createJob(payload)
@@ -66,7 +74,13 @@ function AdminDashboard() {
       company: job.company,
       description: job.description,
       requiredSkills: (job.requiredSkills || []).join(', '),
+      location: job.location || '',
+      closingDate: job.closingDate || '',
+      applicationUrl: job.applicationUrl || '',
+      applicationEmail: job.applicationEmail || '',
+      applicationContact: job.applicationContact || '',
     })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const onDelete = (job) => {
@@ -98,7 +112,32 @@ function AdminDashboard() {
         <Input placeholder="Company" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} required />
         <Textarea placeholder="Job description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required />
         <Input placeholder="Required skills, separated by commas" value={form.requiredSkills} onChange={(e) => setForm({ ...form, requiredSkills: e.target.value })} />
-        {message && <p className="text-sm text-gray-600">{message}</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="text-sm" htmlFor="job-location">Location</label>
+            <Input id="job-location" placeholder="e.g. Nassarawa GRA, Kano" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+          </div>
+          <div>
+            <label className="text-sm" htmlFor="job-closing">Closing date</label>
+            <Input id="job-closing" type="date" value={form.closingDate} onChange={(e) => setForm({ ...form, closingDate: e.target.value })} />
+          </div>
+        </div>
+        <fieldset className="grid gap-3 rounded-md border p-3">
+          <legend className="px-1 text-sm font-medium">How to apply <span className="font-normal text-gray-500">(at least one)</span></legend>
+          <div>
+            <label className="text-sm" htmlFor="job-url">Application link</label>
+            <Input id="job-url" type="url" placeholder="https://company.com/careers/role" value={form.applicationUrl} onChange={(e) => setForm({ ...form, applicationUrl: e.target.value })} />
+          </div>
+          <div>
+            <label className="text-sm" htmlFor="job-email">Application email</label>
+            <Input id="job-email" type="email" placeholder="careers@company.com" value={form.applicationEmail} onChange={(e) => setForm({ ...form, applicationEmail: e.target.value })} />
+          </div>
+          <div>
+            <label className="text-sm" htmlFor="job-contact">Contact details</label>
+            <Textarea id="job-contact" rows={2} placeholder="Contact person, phone number, or office address" value={form.applicationContact} onChange={(e) => setForm({ ...form, applicationContact: e.target.value })} />
+          </div>
+        </fieldset>
+        {message && <p className="text-sm text-gray-600" role="status">{message}</p>}
         <div className="flex gap-2">
           <Button type="submit" disabled={loading}>
             {loading ? <LoaderCircle className="animate-spin" /> : editingId ? 'Update vacancy' : 'Post vacancy'}
@@ -130,6 +169,10 @@ function AdminDashboard() {
                 <span key={skill} className="text-xs bg-slate-100 rounded-full px-3 py-1">{skill}</span>
               ))}
             </div>
+            <HowToApply job={job} className="mt-3" />
+            {!APPLICATION_KEYS.some((key) => job[key]) && (
+              <p className="mt-3 text-xs text-amber-700">No application details yet. Edit this vacancy to add a link, email or contact so students can apply.</p>
+            )}
           </div>
         ))}
         {jobs.length === 0 && <p className="text-gray-500">No vacancies posted yet.</p>}

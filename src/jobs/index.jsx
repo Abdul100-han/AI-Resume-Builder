@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import BackendApi from '../../service/BackendApi'
 import { Button } from '@/components/ui/button'
+import HowToApply from '@/components/custom/HowToApply'
+import { useAuth } from '@/context/AuthContext'
 
 const BAND_STYLES = {
   Strong: 'bg-emerald-100 text-emerald-800',
@@ -26,7 +28,7 @@ function SkillChips({ items, className, empty }) {
   )
 }
 
-function MatchCard({ result }) {
+function MatchCard({ result, applicantName }) {
   const { job, score, band, matchedSkills, partialSkills = [], missingSkills, matchDetails = [], breakdown, explanation } = result
   const via = Object.fromEntries(matchDetails.map((m) => [m.skill, m]))
 
@@ -86,11 +88,14 @@ function MatchCard({ result }) {
           <span className="font-medium">Why this score: </span>{explanation}
         </p>
       )}
+
+      <HowToApply job={job} applicantName={applicantName} className="mt-3" />
     </div>
   )
 }
 
 function JobMatches() {
+  const { user } = useAuth()
   const [results, setResults] = useState([])
   const [skills, setSkills] = useState([])
   const [band, setBand] = useState('All')
@@ -137,7 +142,7 @@ function JobMatches() {
       {error && <p className="mt-8 text-red-600">{error}</p>}
 
       <div className="mt-8 grid gap-4">
-        {visible.map((result) => <MatchCard key={result.job.id} result={result} />)}
+        {visible.map((result) => <MatchCard key={result.job.id} result={result} applicantName={user?.name} />)}
       </div>
 
       {!loading && !error && results.length > 0 && visible.length === 0 && (

@@ -1,5 +1,6 @@
 import { getSupabase } from '../config/db.js'
 import { isUuid, jobFromRow, jobToRow, unwrap } from '../lib/mappers.js'
+import { cleanApplication, hasApplicationRoute, NO_APPLICATION_ROUTE } from '../lib/vacancy.js'
 
 export const parseSkills = (value) => {
   const source = Array.isArray(value) ? value : String(value || '').split(/[,|\n]/)
@@ -55,6 +56,9 @@ export const createJob = async (req, res) => {
     if (!posted) {
       return res.status(400).json({ message: 'Posted date is not a valid date' })
     }
+    const application = cleanApplication(req.body)
+    if (application.error) return res.status(400).json({ message: application.error })
+    if (!hasApplicationRoute(application.values)) return res.status(400).json({ message: NO_APPLICATION_ROUTE })
 
     const row = unwrap(await getSupabase()
       .from('job_vacancies')
@@ -63,6 +67,7 @@ export const createJob = async (req, res) => {
         company: company.trim(),
         description: description.trim(),
         requiredSkills: parseSkills(req.body.requiredSkills),
+        ...application.values,
         postedDate: posted,
         postedBy: req.user?.id ?? null,
       }))
@@ -92,9 +97,16 @@ export const updateJob = async (req, res) => {
     if (['jobTitle', 'company', 'description'].some((key) => changes[key] === '')) {
       return res.status(400).json({ message: 'Job title, company, and description cannot be empty' })
     }
-    if (!Object.keys(changes).length) {
-      const job = await findJob(req.params.id)
-      return job ? res.json(job) : notFound(res)
+    const application = cleanApplication(req.body)
+    if (application.error) return res.status(400).json({ message: application.error })
+    Object.assign(changes, application.values)
+
+    const existing = await findJob(req.params.id)
+    if (!existing) return notFound(res)
+    if (!Object.keys(changes).length) return res.json(existing)
+    // Checked on the result, so an edit cannot remove the last way to apply.
+    if (!hasApplicationRoute({ ...existing, ...changes })) {
+      return res.status(400).json({ message: NO_APPLICATION_ROUTE })
     }
 
     const row = unwrap(await getSupabase()

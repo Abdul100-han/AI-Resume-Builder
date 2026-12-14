@@ -3,7 +3,7 @@ import { getSupabase } from '../config/db.js'
 import { profileSeed } from '../lib/studentProfile.js'
 import { isUuid, resumeFromRow, resumeToRow, unwrap } from '../lib/mappers.js'
 import { findUserById, updateUser } from '../lib/userStore.js'
-import { isEndBeforeStart, MAX_YEAR, MIN_YEAR, normalizeCvDate } from '../../shared/years.js'
+import { isEndBeforeStart, isValidYear, MAX_YEAR, MIN_YEAR, normalizeCvDate } from '../../shared/years.js'
 
 const filled = (item, keys) => keys.some((key) => String(item?.[key] || '').replace(/<[^>]*>/g, '').trim())
 
@@ -112,6 +112,71 @@ const cleanProjects = (items) => withDateRange(
   (item) => item.name
 )
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// Digits with optional +, spaces, dashes, brackets: +234 803 000 0001, (0803) 000-0001.
+const PHONE_RE = /^\+?[\d\s()-]{7,20}$/
+const text = (value, max = 200) => String(value ?? '').trim().slice(0, max)
+
+// Referees are either a list of people or the single marker { availableOnRequest: true }
+// ("References available on request"). Stored in the one jsonb column, so no extra field.
+export const cleanReferees = (items) => {
+  const list = Array.isArray(items) ? items : []
+  if (list.some((item) => item?.availableOnRequest)) return [{ availableOnRequest: true }]
+  return list
+    .map((item) => ({
+      name: text(item?.name),
+      position: text(item?.position),
+      organization: text(item?.organization),
+      phone: text(item?.phone, 30),
+      email: text(item?.email, 120).toLowerCase(),
+    }))
+    .filter((item) => filled(item, ['name', 'position', 'organization', 'phone', 'email']))
+    .slice(0, 5)
+    .map((item, index) => {
+      const label = `Referee "${item.name || `#${index + 1}`}"`
+      if (!item.name) throw new BadRequest(`${label}: add the referee's name.`)
+      if (item.email && !EMAIL_RE.test(item.email)) throw new BadRequest(`${label}: "${item.email}" is not a valid email address.`)
+      if (item.phone && !PHONE_RE.test(item.phone)) {
+        throw new BadRequest(`${label}: "${item.phone}" is not a valid phone number. Use digits, spaces, + or -.`)
+      }
+      if (!item.phone && !item.email) throw new BadRequest(`${label}: add a phone number or an email address.`)
+      return item
+    })
+}
+
+export const cleanMemberships = (items) =>
+  (Array.isArray(items) ? items : [])
+    .map((item) => ({
+      organization: text(item?.organization),
+      membershipType: text(item?.membershipType, 120),
+      since: text(item?.since, 4),
+      memberId: text(item?.memberId, 60),
+    }))
+    .filter((item) => filled(item, ['organization', 'membershipType', 'memberId']))
+    .slice(0, 10)
+    .map((item, index) => {
+      const label = `Membership "${item.organization || `#${index + 1}`}"`
+      if (!item.organization) throw new BadRequest(`${label}: add the organisation or professional body.`)
+      if (item.since && !isValidYear(item.since)) {
+        throw new BadRequest(`${label}: "member since" must be a year between ${MIN_YEAR} and ${MAX_YEAR}.`)
+      }
+      return item
+    })
+
+// Hobbies: [{ name }]. Accepts plain strings too; drops blanks and repeats.
+export const cleanHobbies = (items) => {
+  const seen = new Set()
+  return (Array.isArray(items) ? items : [])
+    .map((item) => ({ name: text(typeof item === 'string' ? item : item?.name, 60) }))
+    .filter((item) => {
+      const key = item.name.toLowerCase()
+      if (!key || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .slice(0, 15)
+}
+
 const TEMPLATES = ['classic', 'modern']
 const cleanTemplate = (value) => (TEMPLATES.includes(value) ? value : 'classic')
 
@@ -192,7 +257,8 @@ export const createResume = async (req, res) => {
         experience: [],
         education: seed?.education || [],
         skills: seed?.skills || [],
-        // certifications / projects omitted so older databases (before ALTER TABLE) can still create CVs.
+        // certifications, projects, referees, memberships and hobbies are left to their column
+        // defaults ('[]'), so a database that has not run the latest ALTER TABLE can still create CVs.
       }))
       .select('*')
       .single())
@@ -244,6 +310,9 @@ export const updateResume = async (req, res) => {
     if (req.body.skills !== undefined) changes.skills = cleanSkills(req.body.skills)
     if (req.body.certifications !== undefined) changes.certifications = cleanCertifications(req.body.certifications)
     if (req.body.projects !== undefined) changes.projects = cleanProjects(req.body.projects)
+    if (req.body.referees !== undefined) changes.referees = cleanReferees(req.body.referees)
+    if (req.body.memberships !== undefined) changes.memberships = cleanMemberships(req.body.memberships)
+    if (req.body.hobbies !== undefined) changes.hobbies = cleanHobbies(req.body.hobbies)
 
     if (!Object.keys(changes).length) return res.json(resume)
 
@@ -318,6 +387,10 @@ export const syncResume = async (req, res) => {
         skills,
         certifications,
         projects,
+        // Only written when sent, so a sync from an older client never blanks these sections.
+        ...(req.body.referees !== undefined && { referees: cleanReferees(req.body.referees) }),
+        ...(req.body.memberships !== undefined && { memberships: cleanMemberships(req.body.memberships) }),
+        ...(req.body.hobbies !== undefined && { hobbies: cleanHobbies(req.body.hobbies) }),
       }), { onConflict: 'user_id,resume_id' })
       .select('*')
       .single())

@@ -5,6 +5,10 @@ import {
   filledCertifications,
   filledEducation,
   filledExperience,
+  filledHobbies,
+  filledMemberships,
+  filledReferees,
+  refereesOnRequest,
   filledProjects,
   filledSkills,
 } from '@/lib/resume'
@@ -32,6 +36,10 @@ function ModernTemplate({ resumeInfo }) {
   const skills = filledSkills(resumeInfo?.skills)
   const certifications = filledCertifications(resumeInfo?.certifications)
   const projects = filledProjects(resumeInfo?.projects)
+  const memberships = filledMemberships(resumeInfo?.memberships)
+  const hobbies = filledHobbies(resumeInfo?.hobbies)
+  const referees = filledReferees(resumeInfo?.referees)
+  const refsOnRequest = refereesOnRequest(resumeInfo?.referees)
   const summary = String(resumeInfo?.summery || '').trim()
   const contacts = [
     { icon: Phone, value: resumeInfo?.phone },
@@ -88,6 +96,15 @@ function ModernTemplate({ resumeInfo }) {
                     </div>
                   </li>
                 ))}
+              </ul>
+            </section>
+          )}
+
+          {hobbies.length > 0 && (
+            <section className='cv-entry'>
+              <SectionTitle color={color}>Interests</SectionTitle>
+              <ul className='space-y-1 list-none text-xs'>
+                {hobbies.map((item, index) => <li key={index}>{item.name}</li>)}
               </ul>
             </section>
           )}
@@ -181,6 +198,46 @@ function ModernTemplate({ resumeInfo }) {
                   </div>
                 ))}
               </div>
+            </section>
+          )}
+
+          {memberships.length > 0 && (
+            <section>
+              <SectionTitle color={color}>Professional Memberships</SectionTitle>
+              <div className='space-y-3'>
+                {memberships.map((item, index) => (
+                  <div key={index} className='cv-entry'>
+                    <div className='flex justify-between gap-3 text-sm'>
+                      <h4 className='font-semibold'>{item.organization}</h4>
+                      {item.since && <span className='text-xs text-slate-500 shrink-0'>Since {item.since}</span>}
+                    </div>
+                    {item.membershipType && <p className='text-xs font-medium' style={{ color }}>{item.membershipType}</p>}
+                    {item.memberId && <p className='text-xs'>Membership no. {item.memberId}</p>}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {(refsOnRequest || referees.length > 0) && (
+            <section>
+              <SectionTitle color={color}>Referees</SectionTitle>
+              {refsOnRequest ? (
+                <p className='cv-entry text-xs italic'>Available on request.</p>
+              ) : (
+                <div className='grid grid-cols-2 gap-4'>
+                  {referees.map((item, index) => (
+                    <div key={index} className='cv-entry text-xs'>
+                      <h4 className='text-sm font-semibold'>{item.name}</h4>
+                      {(item.position || item.organization) && (
+                        <p className='font-medium' style={{ color }}>{[item.position, item.organization].filter(Boolean).join(', ')}</p>
+                      )}
+                      {item.phone && <p>{item.phone}</p>}
+                      {item.email && <p className='break-all'>{item.email}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
           )}
         </main>
